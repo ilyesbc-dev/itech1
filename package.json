@@ -1,0 +1,13 @@
+{
+  "name": "uniplan-ai-desktop",
+  "version": "1.0.0",
+  "description": "UniPlan AI – offline desktop shell (Electron) around the local FastAPI optimisation server",
+  "main": "main.js",
+  "private": true,
+  "scripts": {
+    "start": "electron ."
+  },
+  "devDependencies": {
+    "electron": "33.2.1"
+  }
+}
