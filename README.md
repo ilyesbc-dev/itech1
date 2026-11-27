@@ -4,7 +4,7 @@
 exam plans and replacement sessions with constraint programming (Google OR-Tools CP-SAT).**
 It is not a chatbot. It uses no LLM, no cloud API and no GPU, and needs no network access at runtime.
 
-## What it does
+## What it does 
 | Module | AI / algorithm |
 |---|---|
 | **AI Timetable Generator** | Two-stage CP-SAT. Stage 1 allocates teachers (qualification, level, capacity, max groups, balance). Stage 2 assigns time × room with a lexicographic objective: first maximise coverage, then minimise a weighted soft cost (gaps, balance, consecutive sessions, room changes, empty seats, early/late slots, teacher preferences, rest day). The 14 required hard constraints plus unit consistency (H1–H15) are re-verified by an independent validator. The UI shows live solver progress, a baseline comparison and performance metrics, and explains any infeasibility (pigeonhole analysis, per-session blocking reasons, counterfactual re-solves). |
