@@ -19,3 +19,7 @@ desktop/dist/
 .env
 .env.*
 .claude/settings.local.json
+*.zip
+backend/dist/
+backend/build/
+desktop/node_modules/

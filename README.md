@@ -1,76 +1,70 @@
-# UniPlan AI – Intelligent University Scheduling & Resource Optimization
+# Slotify – Planification universitaire intelligente et optimisation des ressources
 
-**An offline desktop application that computes, validates and explains conflict-free university timetables,
-exam plans and replacement sessions with constraint programming (Google OR-Tools CP-SAT).**
-It is not a chatbot. It uses no LLM, no cloud API and no GPU, and needs no network access at runtime.
+**Le problème.** Chaque semestre, un département algérien construit à la main ses emplois du temps : des
+centaines de séances à placer entre enseignants, sections, salles et examens. Il faut des jours de travail,
+les collisions sont fréquentes, et chaque absence d'enseignant impose de tout refaire.
 
-## What it does 
-| Module | AI / algorithm |
-|---|---|
-| **AI Timetable Generator** | Two-stage CP-SAT. Stage 1 allocates teachers (qualification, level, capacity, max groups, balance). Stage 2 assigns time × room with a lexicographic objective: first maximise coverage, then minimise a weighted soft cost (gaps, balance, consecutive sessions, room changes, empty seats, early/late slots, teacher preferences, rest day). The 14 required hard constraints plus unit consistency (H1–H15) are re-verified by an independent validator. The UI shows live solver progress, a baseline comparison and performance metrics, and explains any infeasibility (pigeonhole analysis, per-session blocking reasons, counterfactual re-solves). |
-| Manual corrections | Drag and drop, or pick from ranked alternatives. Every move is re-validated against the whole timetable; a collision is rejected (HTTP 409). |
-| Resource allocation | Availability matrix for rooms, teachers and groups; 2D occupancy map (green/red/orange/grey) with live updates over SSE; alternative rooms and teachers. |
-| Examinations | CP-SAT periods + rooms (seat ratio, one exam per group per day, back-to-back avoidance), then CP-SAT invigilators (fair load, no simultaneous duty), alphabetical seating, attendance sheets with signature columns. |
-| Replacement sessions | Exhaustive valid search over date × time × room against the dated occupancy, ranked and explained. Confirmation updates occupancy and the audit history. |
-| Ramadan mode | Slots recomputed from configurable hours and durations; minimal-change re-optimisation (teachers preserved, stability objective); both schedules kept. |
-| Import / export | XLSX, CSV, DOCX and text-PDF import with FR/EN header detection, a validation preview and editable rows; PDF, XLSX, DOCX and CSV export with institutional headers and footers; printing. |
-| Security | Argon2id, RBAC, HMAC-signed SHA-256 manifest (WAL/journal-aware, no false alarms, never silently re-sealed), loopback-only API, Host and Origin checks, rate limits, file-type and formula-injection checks. See [docs/SECURITY.md](docs/SECURITY.md). |
+**La solution.** Slotify calcule automatiquement un emploi du temps **sans aucun conflit**, l'explique et
+l'adapte (remplacements, Ramadan, examens). Il fonctionne **hors ligne, sur un PC portable ordinaire, sans
+carte graphique**, et lit les fichiers existants du département (Excel, Word, PDF, CSV…) sans rien modifier aux systèmes en place.
 
-## Measured results
-Synthetic department: 17 groups, 491 students, 37 teachers, 74 modules, 23 teaching rooms, 163 weekly
-sessions. Measured on a 4-CPU container by `scripts/benchmark.py`; full table in
-[docs/BENCHMARK.md](docs/BENCHMARK.md).
+**L'IA utilisée (approche).** Il ne s'agit pas d'un chatbot. Le cœur est un **moteur d'optimisation par
+contraintes** (Google OR-Tools CP-SAT, open source) :
+1. il affecte les enseignants (qualification, niveau, charge équilibrée) ;
+2. il place chaque séance dans un créneau et une salle ;
+3. il respecte toujours les **15 règles obligatoires** : pas de double affectation, capacité, équipements, vendredi férié, 5 jours d'étude et 1 jour de repos, etc. ;
+4. il **minimise les gênes** : trous dans les journées, changements de salle, places vides, horaires tardifs ;
+5. un **vérificateur indépendant** contrôle chaque résultat.
 
-| Semester | Time limit | Scheduled | Conflicts | Hard constraints | Soft cost (CP-SAT) | Soft cost (greedy) | Improvement |
+Si un placement est impossible, Slotify **dit pourquoi** et propose une correction. L'**assistant** du tableau
+de bord tient un dialogue guidé en français, en arabe ou en anglais, explique les fonctions et règles de planification,
+et répond à des questions de suivi sans modèle génératif ni connexion Internet.
+Il affiche les vraies salles, programmes, groupes, enseignants et modules ; il peut créer des salles, programmes,
+enseignants et sections, modifier ou supprimer une salle, et proposer le déplacement ou l'échange de salles
+de séances. Les changements sont présentés avant confirmation par bouton ou par réponse (« oui ») ; « autre »
+permet de parcourir les créneaux alternatifs. Ce dialogue local comprend des demandes ciblées, pas une conversation libre.
+
+**Résultats mesurés** (données synthétiques : 17 sections, 491 étudiants, 37 enseignants, 74 modules,
+23 salles ; mesures du script `scripts/benchmark.py`, détail dans `docs/BENCHMARK.md`) :
+
+| Semestres | Durée de calcul | Séances placées | Conflits | Règles respectées | Coût Slotify | Coût méthode simple | Gain |
 |---|---|---|---|---|---|---|---|
-| odd | 10 s | 163/163 | 0 | 15/15 | 568 | 926 | −39% |
-| odd | 30 s | 163/163 | 0 | 15/15 | 333 | 913 | −64% |
-| odd | 60 s | 163/163 | 0 | 15/15 | 285 | 933 | −69% |
-| even | 30 s | 121/121 | 0 | 15/15 | 243 | 632 (breaks five-day rule) | −62% |
-| even | 60 s | 121/121 | 0 | 15/15 | 205 | 686 | −70% |
+| impairs | 10 s | 170 / 170 | 0 | 15 / 15 | 474 | 1009 | −53 % |
+| impairs | 30 s | 170 / 170 | 0 | 15 / 15 | 370 | 1047 | −65 % |
+| pairs | 10 s | 129 / 129 | 0 | 15 / 15 | 352 | 729 | −52 % |
+| pairs | 30 s | 129 / 129 | 0 | 15 / 15 | 258 | 782 | −67 % |
 
-Peak process memory is about 0.6–0.8 GB. Exams: 46/46 scheduled, with no group, room or invigilator collision.
+Le « coût » est le score des gênes ; plus il est bas, mieux c'est. Examens : 46 examens planifiés sur 46, sans collision.
+**Matériel de mesure** : processeur 4 cœurs, 15,7 Go de RAM, sans GPU ; mémoire maximale utilisée par Slotify : 0,66 à 0,74 Go. Temps de réponse de l'assistant : moins d'une seconde.
 
-## Quick start
-Requires Python 3.11+ and Node 18+. The one-time setup downloads open-source packages; after that,
-everything runs offline.
-```bash
-scripts/setup.sh
-```
-Open http://127.0.0.1:8765 in a browser:
-```bash
-scripts/start.sh
-```
-Or run the Electron desktop app:
-```bash
-scripts/start.sh --desktop
-```
-The first start creates the database, applies migrations, loads the synthetic dataset and seals the
-integrity manifest. Demo logins are `admin` / `Admin@2026`, `planner` / `Planner@2026` and
-`viewer` / `Viewer@2026`; change them in *Settings & Security*. Sample import files are in `samples/`.
+**Démo en direct (3 cas du jury).** Tout se fait dans l'interface, sans retouche manuelle :
+- importer le fichier du jury (page « Imports », correspondance des colonnes si besoin) ;
+- générer l'emploi du temps (30 s) ;
+- poser la question à l'assistant ou utiliser la page concernée (remplacement, examens, Ramadan…).
 
-## Tests and utilities
-```bash
-cd backend && ../.venv/bin/python -m pytest
-```
-The suite has 24 tests. They cover teacher, group and room collisions, capacity, qualification, level
-authorisation, availability, Friday, the five-day and rest-day rules, infeasibility explanation, exam
-and invigilation collisions, replacement availability, import validation and formula injection,
-integrity tamper detection without false alarms, RBAC, and Ramadan preservation.
+## Installation (Windows)
+- **Utilisateur** : lancer `Slotify-1.0.0-x64-nsis.exe` (raccourcis Bureau et menu Démarrer). Python, Node.js et Internet ne sont pas nécessaires ; les données sont stockées dans `%APPDATA%\Slotify`.
+- **Développeur** : guide pas à pas dans `docs/INSTALLATION_WINDOWS.pdf`. L'installation se fait avec `scripts\setup.ps1`, le lancement avec `scripts\start.ps1`, et la construction de l'installeur avec `scripts\build_windows.ps1` ou automatiquement par GitHub Actions.
+- **Comptes de démonstration** (à changer dans « Sécurité ») : `admin` / `Admin@2026` · `planner` / `Planner@2026` · `viewer` / `Viewer@2026`.
 
-Other utilities:
-- `scripts/benchmark.py` – CP-SAT vs. greedy benchmark
-- `scripts/verify_integrity.py [file]` – offline integrity check
-- `scripts/security_audit.py` – installation audit
+## Contenu et limites
+- **Fonctions** :
+  - tableau de bord avec assistant ;
+  - structure, spécialités, groupes et sections (répartition automatique des étudiants), étudiants, enseignants, modules ;
+  - salles, équipements, bureaux (3 enseignants maximum) ;
+  - générateur IA, résultats, analyse des conflits, carte d'occupation ;
+  - examens et surveillants, remplacements, mode Ramadan ;
+  - imports intelligents ;
+  - exports PDF, Excel, Word et CSV ;
+  - sécurité : intégrité SHA-256, Argon2id, rôles ;
+  - interface en français, arabe (de droite à gauche) et anglais.
+- **Tests** : 30 tests automatiques (`cd backend` puis `python -m pytest`).
+- **Technologies (open source)** : OR-Tools, FastAPI, SQLite, React, Tailwind, Electron ; liste complète dans `docs/DEPENDENCIES.md`. Détails techniques dans `docs/OPTIMIZATION_MODEL.md` et `docs/SECURITY.md`.
+- **Limites assumées** :
+  - les documents exportés sont en français ou en anglais (pas encore en arabe) ;
+  - les PDF scannés et les images nécessitent le moteur OCR Tesseract, optionnel ;
+  - l'assistant utilise un dialogue guidé local (pas un modèle de langage génératif) ; certaines opérations, comme modifier les fiches des enseignants ou programmes, restent à faire depuis leurs pages ;
+  - l'installeur est construit et testé sous Windows x64 uniquement ;
+  - un seul département à la fois (architecture prête pour plusieurs).
 
-## Architecture
-`frontend/` (React, TypeScript, Tailwind, Recharts, FullCalendar, Lucide) → `backend/` (FastAPI,
-Pydantic, SQLAlchemy, Alembic, SQLite on 127.0.0.1) → `backend/app/optimizer/` (OR-Tools CP-SAT).
-`desktop/` holds the Electron shell. Model details are in
-[docs/OPTIMIZATION_MODEL.md](docs/OPTIMIZATION_MODEL.md); the 2-minute demo plan is in
-[docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md). The workspace is single-department, but every resource
-carries a `department_id` and shared-room pools are already modelled.
-
-**Future extensions (not in scope):** OCR for scanned PDFs, 3D building view, multi-department
-coordination UI, a packaged installer.
-All data is synthetic and anonymised (`.example` e-mail domain).
+Données 100 % synthétiques (aucune donnée personnelle réelle). Outils d'IA utilisés pour coder ; chaque partie est expliquée dans `docs/`.
