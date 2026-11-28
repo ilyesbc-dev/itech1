@@ -5,9 +5,20 @@ language model. It adds no model files, network calls, or inference runtime.
 """
 from __future__ import annotations
 
+import re
+
 
 def _has(text: str, phrases: tuple[str, ...]) -> bool:
-    return any(p in text for p in phrases)
+    for phrase in phrases:
+        # Match Latin words as words: substring matching made "how" match
+        # inside "show", so requests such as "Show free rooms" were treated
+        # as explanation prompts instead of data queries.
+        if any("\u0600" <= char <= "\u06ff" for char in phrase):
+            if phrase in text:
+                return True
+        elif re.search(rf"(?<!\w){re.escape(phrase)}(?!\w)", text):
+            return True
+    return False
 
 
 ANSWERS = {
