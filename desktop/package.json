@@ -1,0 +1,47 @@
+{
+  "name": "slotify",
+  "productName": "Slotify",
+  "version": "1.0.0",
+  "description": "Slotify – Intelligent University Scheduling & Resource Optimization (offline desktop application)",
+  "author": "Slotify Team",
+  "license": "MIT",
+  "main": "main.js",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "dist:win": "electron-builder --win nsis portable --x64 --publish never",
+    "dist:dir": "electron-builder --dir --publish never"
+  },
+  "devDependencies": {
+    "electron": "33.2.1",
+    "electron-builder": "25.1.8"
+  },
+  "build": {
+    "appId": "dz.univ.slotify",
+    "productName": "Slotify",
+    "copyright": "Slotify Team",
+    "directories": { "output": "dist", "buildResources": "build" },
+    "files": ["main.js", "package.json", "build/icon.png"],
+    "extraResources": [{ "from": "../backend/dist/slotify-backend", "to": "backend", "filter": ["**/*"] }],
+    "asar": true,
+    "win": {
+      "target": [{ "target": "nsis", "arch": ["x64"] }, { "target": "portable", "arch": ["x64"] }],
+      "icon": "build/icon.ico",
+      "artifactName": "Slotify-${version}-${arch}-${target}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": "always",
+      "createStartMenuShortcut": true,
+      "shortcutName": "Slotify",
+      "uninstallDisplayName": "Slotify",
+      "deleteAppDataOnUninstall": false,
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico"
+    },
+    "portable": { "artifactName": "Slotify-${version}-portable.exe" },
+    "linux": { "target": ["dir"], "icon": "build/icon.png", "category": "Education" }
+  }
+}

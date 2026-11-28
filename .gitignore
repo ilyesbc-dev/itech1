@@ -1,0 +1,25 @@
+# Runtime data: database, integrity manifest + HMAC key, exports, logs (never commit)
+data/
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+*.key
+*.log
+# Environments & builds
+.venv/
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+node_modules/
+frontend/dist/
+desktop/dist/
+# Secrets / local config
+.env
+.env.*
+.claude/settings.local.json
+*.zip
+backend/dist/
+backend/build/
+desktop/node_modules/
